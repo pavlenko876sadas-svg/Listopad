@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Листопад</title>
+<style>
+:root{
+  --bg:#f6f1e7; --card:#fffaf0; --text:#3b2f1e; --muted:#7a6a52; --accent:#d9731a; --accent-t:#fff;
+  --line:#e6dcc7; --yard1:#a8d38a; --yard2:#7fb865; --dis:#d9d2c3;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1d1a14; --card:#2a251b; --text:#f1e8d6; --muted:#b2a58b; --accent:#f08c2e; --accent-t:#1d1a14;
+    --line:#3d3526; --yard1:#2f5a2c; --yard2:#244a22; --dis:#3a3427;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1d1a14; --card:#2a251b; --text:#f1e8d6; --muted:#b2a58b; --accent:#f08c2e; --accent-t:#1d1a14;
+  --line:#3d3526; --yard1:#2f5a2c; --yard2:#244a22; --dis:#3a3427;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation}
+.wrap{max-width:560px;margin:0 auto;padding:12px 14px 28px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:10px}
+.big{font-size:2.2rem;font-weight:800;line-height:1}
+.sub{color:var(--muted);font-size:.85rem;margin-top:4px}
+.right{text-align:right;font-size:.85rem;color:var(--muted)}
+#yard{position:relative;height:clamp(240px,42vh,420px);border-radius:18px;overflow:hidden;
+  background:repeating-linear-gradient(0deg,var(--yard1) 0 26px,var(--yard2) 26px 52px);border:2px solid var(--line)}
+.leaf{position:absolute;font-size:2.4rem;line-height:1;padding:6px;border:0;background:none;cursor:pointer;
+  transform:translate(-50%,-50%) rotate(var(--r));transition:transform .15s}
+.leaf:active{transform:translate(-50%,-50%) rotate(var(--r)) scale(.8)}
+.float{position:absolute;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none;
+  animation:up .8s ease-out forwards;transform:translateX(-50%)}
+@keyframes up{to{opacity:0;margin-top:-50px}}
+h2{font-size:1.05rem;margin:18px 0 8px}
+.up{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.ico{font-size:1.9rem}
+.info{flex:1;min-width:0}
+.name{font-weight:700}
+.desc{font-size:.8rem;color:var(--muted)}
+.buy{border:0;border-radius:10px;background:var(--accent);color:var(--accent-t);font-weight:700;
+  padding:10px 12px;min-width:82px;font-size:.9rem;cursor:pointer}
+.buy:disabled{background:var(--dis);color:var(--muted);cursor:default}
+[hidden]{display:none!important}
+.goal{margin:0 0 10px}
+.goal-top{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);margin-bottom:4px}
+.bar{height:12px;border-radius:8px;background:var(--line);overflow:hidden}
+.fill{height:100%;width:0;background:var(--accent);transition:width .3s}
+#win{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+.win-card{background:var(--card);color:var(--text);border-radius:20px;padding:24px;max-width:360px;text-align:center}
+.win-card .e{font-size:3rem}
+.win-card h3{margin:8px 0}
+.win-card p{color:var(--muted);margin:6px 0 16px}
+.win-card .buy{display:block;width:100%;margin-top:8px}
+.win-card .alt{background:var(--line);color:var(--text)}
+.foot{margin-top:16px;text-align:center}
+.foot button{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:.8rem;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 style="margin:0 0 10px;font-size:1.3rem">🍂 Листопад</h1>
+  <header>
+    <div><div class="big" id="count">0</div><div class="sub">листьев собрано</div></div>
+    <div class="right">За касание: <b id="tap">1</b><br>В секунду: <b id="ps">0</b></div>
+  </header>
+  <div class="goal"><div class="goal-top"><span>Цель: очистить весь двор</span><span id="pct">0%</span></div><div class="bar"><div class="fill" id="fill"></div></div></div>
+  <div id="yard"></div>
+  <h2>Улучшения</h2>
+  <div id="ups"></div>
+  <div class="foot"><button id="reset">Начать заново</button></div>
+</div>
+<div id="win" hidden><div class="win-card"><div class="e">🏆</div><h3>Двор чист!</h3><p>Ты собрал миллион листьев и прошёл игру. Соседи в восторге.</p><button class="buy" id="again">Играть заново</button><button class="buy alt" id="cont">Продолжить играть</button></div></div>
+<script>
+const DEFS=[
+ {id:'glove',ico:'🧤',name:'Перчатки',desc:'+1 лист за каждое касание',base:10,grow:1.6},
+ {id:'rake',ico:'🧹',name:'Грабли',desc:'Сами собирают 1 лист в секунду',base:30,grow:1.35},
+ {id:'bag',ico:'🛍️',name:'Мешок для листьев',desc:'+25% ко всем собранным листьям',base:100,grow:2.2},
+ {id:'vac',ico:'🌀',name:'Садовый пылесос',desc:'Собирает 8 листьев в секунду',base:500,grow:1.4},
+ {id:'gard',ico:'🧑‍🌾',name:'Садовник',desc:'Собирает 40 листьев в секунду',base:3000,grow:1.45},
+ {id:'truck',ico:'🚜',name:'Мини-трактор',desc:'Собирает 200 листьев в секунду',base:20000,grow:1.5}
+];
+const KEY='leaf-game-v1';const GOAL=1000000;
+let S={leaves:0,tot:0,n:{}};
+try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&typeof p.leaves==='number')S=p;S.n=S.n||{};S.tot=S.tot||S.leaves||0}}catch(e){}
+const n=id=>S.n[id]||0;
+const mult=()=>1+0.25*n('bag');
+const tapPow=()=>(1+n('glove'))*mult();
+const perSec=()=>(n('rake')+8*n('vac')+40*n('gard')+200*n('truck'))*mult();
+const cost=d=>Math.ceil(d.base*Math.pow(d.grow,n(d.id)));
+function fmt(x){x=Math.floor(x);if(x>=1e9)return(x/1e9).toFixed(1)+' млрд';if(x>=1e6)return(x/1e6).toFixed(1)+' млн';
+  if(x>=1e4)return(x/1e3).toFixed(1)+' тыс';return String(x)}
+function fmt1(x){return x<10?(Math.round(x*10)/10).toString():fmt(x)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const yard=document.getElementById('yard'),ups=document.getElementById('ups');
+const MAX=14;
+function float(txt,x,y){const f=document.createElement('div');f.className='float';f.textContent=txt;
+  f.style.left=x+'px';f.style.top=y+'px';yard.appendChild(f);setTimeout(()=>f.remove(),800)}
+function spawn(){
+  if(yard.querySelectorAll('.leaf').length>=MAX)return;
+  const b=document.createElement('button');b.className='leaf';
+  b.textContent=['🍂','🍁','🍂','🍃'][Math.floor(Math.random()*4)];
+  b.style.left=(8+Math.random()*84)+'%';b.style.top=(10+Math.random()*80)+'%';
+  b.style.setProperty('--r',Math.floor(Math.random()*360)+'deg');
+  b.addEventListener('pointerdown',e=>{
+    e.preventDefault();const g=tapPow();S.leaves+=g;S.tot+=g;
+    const r=yard.getBoundingClientRect();float('+'+fmt1(g),e.clientX-r.left,e.clientY-r.top);
+    b.remove();render()});
+  yard.appendChild(b);
+}
+for(let i=0;i<8;i++)spawn();
+setInterval(spawn,500);
+
+DEFS.forEach(d=>{
+  const row=document.createElement('div');row.className='up';
+  row.innerHTML='<div class="ico">'+d.ico+'</div><div class="info"><div class="name"></div><div class="desc">'+d.desc+'</div></div><button class="buy"></button>';
+  const btn=row.querySelector('.buy');
+  btn.addEventListener('click',()=>{const c=cost(d);if(S.leaves>=c){S.leaves-=c;S.n[d.id]=n(d.id)+1;save();render()}});
+  d.row=row;ups.appendChild(row);
+});
+
+function render(){
+  document.getElementById('count').textContent=fmt(S.leaves);
+  const pc=Math.min(100,Math.sqrt(S.tot/GOAL)*100);
+  document.getElementById('fill').style.width=pc+'%';
+  document.getElementById('pct').textContent=fmt(S.tot)+' / 1 млн';
+  if(S.tot>=GOAL&&!S.won){S.won=true;save();document.getElementById('win').hidden=false}
+  document.getElementById('tap').textContent=fmt1(tapPow());
+  document.getElementById('ps').textContent=fmt1(perSec());
+  DEFS.forEach(d=>{
+    d.row.querySelector('.name').textContent=d.name+(n(d.id)?' · ур. '+n(d.id):'');
+    const b=d.row.querySelector('.buy');b.textContent='🍂 '+fmt(cost(d));b.disabled=S.leaves<cost(d);
+  });
+}
+setInterval(()=>{const p=perSec();if(p>0){S.leaves+=p/10;S.tot+=p/10;render()}},100);
+setInterval(()=>{
+  if(perSec()>0){const l=yard.querySelectorAll('.leaf');
+    if(l.length){const x=l[Math.floor(Math.random()*l.length)];
+      const r=x.getBoundingClientRect(),y=yard.getBoundingClientRect();
+      float('+'+fmt1(perSec()),r.left-y.left+r.width/2,r.top-y.top);x.remove()}}
+},1000);
+setInterval(save,5000);
+document.getElementById('reset').addEventListener('click',()=>{
+  if(confirm('Начать игру заново? Весь прогресс будет потерян.')){doReset()}});
+function doReset(){S={leaves:0,tot:0,n:{}};save();document.getElementById('win').hidden=true;render()}
+document.getElementById('again').addEventListener('click',doReset);
+document.getElementById('cont').addEventListener('click',()=>{document.getElementById('win').hidden=true});
+render();
+</script>
+</body>
+</html>
